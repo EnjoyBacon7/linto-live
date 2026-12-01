@@ -75,9 +75,11 @@ What can and cannot be checked under emulation (Docker Desktop's Rosetta, Apple 
    - `0002-screencast-portal-on-ui-thread.patch`: the ScreenCast portal (Wayland screen capture) is
      always started on OBS's UI thread, the only one that iterates the GLib main context delivering
      the portal's D-Bus replies; otherwise a capture created through obs-websocket stays black.
-   - `0003-projector-fullscreen-frameless-f11.patch`: a full-screen projector (the output window)
-     drops its title bar, which GNOME/Mutter kept through XWayland, and gets it back as a window;
-     F11 toggles full screen on the current screen, and Escape leaves full screen before closing.
+   - `0003-projector-fullscreen-f11.patch`: F11 toggles full screen on the current screen, Escape
+     leaves full screen before closing, and leaving full screen lets the window manager restore the
+     window where it was. The window is never hidden and shown again around these changes: under
+     GNOME/Mutter (XWayland) that loses the full-screen request, and the window then sits under the
+     top bar with the bottom of the picture (subtitles) off screen.
 3. Downloads OBS's prebuilt CEF for Linux (`cef_binary_6533_linux_x86_64_v6.tar.xz`) and verifies
    the SHA-256 pinned in obs-studio's `CMakePresets.json` at that tag.
 4. Configures with the upstream `ubuntu` preset, overridden to: Release,
@@ -146,11 +148,13 @@ a webcam or capture card and a microphone attached if available. Use the AppImag
       to the projector / capture screen. Close it, then Fenêtre › « Afficher la fenêtre de sortie »
       (Ctrl+1) reopens one. Arrêter leaves it open, black.
 - [ ] Right-click the output window: OBS's menu offers « Plein écran » (fullscreen on a chosen
-      screen). Pick the screen it is on: it covers the whole screen with no title bar (patch 0003
-      drops the frame while fullscreen). Échap brings it back to a window with its title bar; a
-      second Échap closes it.
-- [ ] F11 on the output window makes it fullscreen, without title bar, on the screen it is on; F11
-      again brings it back to a window at its previous place and size.
+      screen). Pick the screen it is on: it covers the whole screen, top bar included, with no title
+      bar and the bottom of the picture visible. Échap brings it back to a window with its title
+      bar; a second Échap closes it.
+- [ ] F11 on the output window makes it fullscreen, without title bar, on the screen it is on, with
+      the subtitles band fully visible; F11 again brings it back to a window at its previous place
+      and size. Repeat a few times: every round trip behaves the same, and the window does not
+      shrink.
 - [ ] `cat /proc/$(pgrep -f resources/obs/bin/obs | head -1)/maps | grep -c '/tmp/.mount_.*/resources/obs/lib/'`
       is > 0 and `... | grep -E 'libQt6Core|libavcodec|libobs'` only shows paths inside
       `/tmp/.mount_*/resources/obs/lib` (bundled libs are really used).

@@ -142,18 +142,16 @@ git -C "$SRC" submodule update --init --depth 1 plugins/obs-browser plugins/obs-
 sha_ok "$SRC/COPYING" "$COPYING_SHA256" || die "unexpected COPYING checksum"
 
 # LinTO Live patches (scripts/obs-linux-patches/*.patch, shipped in patches/ next to COPYING).
-# Idempotent: a patch already applied to a reused checkout is left alone.
+# A reused checkout is reset to the pinned commit first, so a patch changed or removed since the
+# last build never stays applied (git only rewrites the files that differ: ccache keeps the rest).
 PATCHES_DIR="$ROOT/scripts/obs-linux-patches"
 shopt -s nullglob
 PATCHES=("$PATCHES_DIR"/*.patch)
 shopt -u nullglob
+git -C "$SRC" checkout -- .
 for patch in "${PATCHES[@]}"; do
-  if git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null; then
-    echo "already applied: $(basename "$patch")"
-  else
-    log "Applying $(basename "$patch")"
-    git -C "$SRC" apply "$patch"
-  fi
+  log "Applying $(basename "$patch")"
+  git -C "$SRC" apply "$patch"
 done
 
 # ---------------------------------------------------------------------------------------------

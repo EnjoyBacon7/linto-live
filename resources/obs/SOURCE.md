@@ -28,14 +28,14 @@ LinTO Live is not a derivative of OBS Studio).
     the ScreenCast portal (Wayland screen capture) is always started on OBS's UI thread, the only
     one that iterates the GLib main context delivering the portal's D-Bus replies; otherwise a
     capture created through obs-websocket stays black.
-  - `0003-projector-fullscreen-frameless-f11.patch` (`frontend/widgets/OBSProjector.cpp`): a
-    full-screen projector drops its title bar and gets it back as a window; F11 toggles full
-    screen on the current screen, and Escape leaves full screen before closing.
+  - `0003-projector-fullscreen-f11.patch` (`frontend/widgets/OBSProjector.cpp`): F11 toggles
+    full screen on the current screen, Escape leaves full screen before closing, and leaving full
+    screen lets the window manager restore the window (no title-bar-sized shrink on each round trip).
 
   The binary is built with all three applied. Apply them, in order, to the source below with
   `git apply patches/0001-minimize-to-tray-without-tray.patch
   patches/0002-screencast-portal-on-ui-thread.patch
-  patches/0003-projector-fullscreen-frameless-f11.patch` (or `patch -p1 < <file>` for each).
+  patches/0003-projector-fullscreen-f11.patch` (or `patch -p1 < <file>` for each).
 - Configuration: Release, `CMAKE_INSTALL_PREFIX=/obs`, `ENABLE_RELOCATABLE=ON`,
   `ENABLE_BROWSER=ON`, `ENABLE_WEBSOCKET=ON`, `ENABLE_NEW_MPEGTS_OUTPUT=ON`, `ENABLE_AJA=OFF`,
   `ENABLE_WEBRTC=OFF`, `ENABLE_SCRIPTING=OFF`, `ENABLE_VLC=OFF`, `ENABLE_WHATSNEW=OFF`.
