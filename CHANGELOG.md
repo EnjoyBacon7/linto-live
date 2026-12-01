@@ -6,6 +6,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Corrigé
+
+- **Plein écran de la fenêtre de sortie (Linux)** : sous GNOME, F11 (ou « Plein écran ») ne mettait
+  souvent pas vraiment la fenêtre en plein écran : elle restait sous la barre du haut et le bas de
+  l'image, sous-titres compris, sortait de l'écran. Le plein écran couvre désormais tout l'écran à
+  chaque fois, et la fenêtre revient à sa place et à sa taille en le quittant, sans rétrécir.
+
 ## [0.9.3] - 2026-11-26
 
 ### Modifié
