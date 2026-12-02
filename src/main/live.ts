@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { LiveState, StartResult } from '../shared/ipc'
 import {
-  DEFAULT_QR, DEFAULT_SUBTITLE_FONT_SIZE, ForbiddenError, micGainDb, NotFoundError, SUBTITLE_FONT_SIZE_MAX, SUBTITLE_FONT_SIZE_MIN, subtitleLines, subtitlePosition, subtitleMaxWordsPerSecond, subtitleSmoothingMs, UnauthorizedError,
+  DEFAULT_QR, effectiveSubtitlePosition, ForbiddenError, micGainDb, NotFoundError, subtitleFontSize, subtitleLines, subtitleMaxWordsPerSecond, subtitleSmoothingMs, UnauthorizedError, videoAreaHeight,
   type CaptureKind, type Channel, type DeviceItem, type NewSessionOptions, type Session, type SessionSummary, type Settings, type Transcript, type TranscriptUpdate,
   type TranslationEvent, type VideoSource, type Watermark, type WatermarkConfig
 } from '../shared/types'
@@ -127,7 +127,7 @@ export interface LiveObsProcess {
 export type LiveObsController = Pick<
   ObsController,
   | 'ensureScene' | 'listVideoDevices' | 'listAudioDevices' | 'setSource' | 'setBackupVisible' | 'probePrimary'
-  | 'setAudioDevice' | 'setMicGain' | 'setAudioMonitor' | 'setOverlayUrl'
+  | 'setAudioDevice' | 'setMicGain' | 'setAudioMonitor' | 'setOverlayUrl' | 'setVideoArea'
   | 'audioLevel$' | 'screenshot' | 'startStream' | 'stopStream' | 'streamState$'
   | 'startRecord' | 'startBroadcast' | 'stopRecord' | 'recordState$'
   | 'virtualCamAvailable' | 'setVirtualCam' | 'virtualCamState$'
@@ -180,13 +180,7 @@ export interface LiveDeps {
   canCaptureScreen?: () => boolean
 }
 
-/** Font size actually used on the canvas: the saved one if valid, else the default. */
-export function subtitleFontSize(s: Pick<Settings, 'subtitleFontSize'>): number {
-  const v = s.subtitleFontSize
-  return typeof v === 'number' && Number.isFinite(v)
-    ? Math.min(SUBTITLE_FONT_SIZE_MAX, Math.max(SUBTITLE_FONT_SIZE_MIN, Math.round(v)))
-    : DEFAULT_SUBTITLE_FONT_SIZE
-}
+export { subtitleFontSize }
 
 /** The show's second OBS output: a file, or an online broadcast (`target` null: no server configured). */
 type RecordTarget = { kind: 'file' } | { kind: 'broadcast'; target: PublishTarget | null }
@@ -751,9 +745,13 @@ export class LiveController extends EventEmitter {
     return this.enqueue(async () => {
       const before = this.d.settings.get()
       this.d.settings.update(patch)
-      if (patch.subtitlesVisible !== undefined || patch.subtitleFontSize !== undefined || patch.subtitlePosition !== undefined || patch.subtitleLines !== undefined || patch.qr !== undefined) this.pushStyle()
+      if (patch.subtitlesVisible !== undefined || patch.subtitleFontSize !== undefined || patch.subtitlePosition !== undefined
+        || patch.subtitleLines !== undefined || patch.subtitleSqueeze !== undefined || patch.qr !== undefined) this.pushStyle()
       const c = this.ctl
       if (!c) return
+      // Band under the picture: the video gives up the band's height (font size, lines and visibility count too).
+      const area = videoAreaHeight(this.d.settings.get())
+      if (area !== videoAreaHeight(before)) await c.setVideoArea(area)
       // 'none' (the plain LinTO client): the video source is emptied.
       if (patch.primarySource !== undefined && !sameSource(patch.primarySource, before.primarySource)) {
         const primary = this.capturable(patch.primarySource)
@@ -842,7 +840,7 @@ export class LiveController extends EventEmitter {
       type: 'style',
       visible: s.subtitlesVisible !== false,
       fontSize: subtitleFontSize(s),
-      position: subtitlePosition(s),
+      position: effectiveSubtitlePosition(s),
       lines: subtitleLines(s),
       watermark: this.watermark ?? resolveWatermark(undefined, cfg),
       qr: this.qrCache && qr.display ? { svg: this.qrCache.svg, ...qr } : null
@@ -918,6 +916,8 @@ export class LiveController extends EventEmitter {
     const s = this.d.settings.get()
     let warning: string | undefined
     let sourceWarning: string | undefined
+    // Before the sources, which take the area when they are (re)created.
+    await ready.setVideoArea(videoAreaHeight(s)).catch(() => {})
     const primary = this.capturable(s.primarySource)
     if (primary === null) sourceWarning = MSG_PRIMARY_FAILED + MSG_NO_SCREEN_ACCESS
     await ready.setSource('primary', primary ?? NO_SOURCE).catch((e) => (sourceWarning = MSG_PRIMARY_FAILED + errMsg(e)))

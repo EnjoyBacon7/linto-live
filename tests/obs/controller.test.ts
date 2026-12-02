@@ -487,6 +487,29 @@ describe('ObsController sources', () => {
     expect(f.order(SCENE).indexOf(SRC_OVERLAY)).toBe(f.order(SCENE).length - 1)
   })
 
+  it('setVideoArea fits both sources in the top of the canvas, and the sources set afterwards too', async () => {
+    const f = fakeClient()
+    const c = new ObsController(f.client)
+    await c.ensureScene('darwin')
+    await c.setSource('backup', { kind: 'image', path: '/b.png' })
+    const n = f.calls.length
+    await c.setVideoArea(965)
+    const area = { ...T, boundsHeight: 965, positionX: 0, positionY: 0, boundsAlignment: 0 }
+    expect(of(f.calls.slice(n), 'SetSceneItemTransform').map((x) => x.data)).toEqual([
+      { sceneName: SCENE, sceneItemId: f.item(SCENE, SRC_VIDEO)!.sceneItemId, sceneItemTransform: area },
+      { sceneName: SCENE, sceneItemId: f.item(SCENE, SRC_BACKUP)!.sceneItemId, sceneItemTransform: area }
+    ])
+    await c.setSource('primary', { kind: 'image', path: '/a.png' })
+    expect(of(f.calls, 'SetSceneItemTransform').at(-1)!.data).toMatchObject({ sceneItemTransform: { boundsHeight: 965 } })
+  })
+
+  it('setVideoArea skips a backup not created yet', async () => {
+    const f = fakeClient()
+    const c = new ObsController(f.client)
+    await c.ensureScene('darwin')
+    await expect(c.setVideoArea(1000)).resolves.toBeUndefined()
+  })
+
   it('setSource keeps the input when the kind is the same', async () => {
     const f = fakeClient()
     const c = new ObsController(f.client)

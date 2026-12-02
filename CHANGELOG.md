@@ -6,6 +6,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Ajouté
+
+- **Sous-titre sous l'image** : une case « Sous-titre sous l'image », dans la section
+  Sous-titres, place la bande sous l'image au lieu de la poser dessus. La vidéo est légèrement réduite
+  (proportions gardées, centrée) pour laisser la hauteur de la bande en bas : plus rien de ce qui est
+  filmé ou partagé n'est caché. La réduction suit la taille et le nombre de lignes ; sous-titres masqués,
+  la vidéo reprend toute l'image. Le curseur de position n'est pas proposé dans ce mode.
+
 ## [0.9.4] - 2026-12-02
 
 ### Corrigé
