@@ -165,6 +165,11 @@ export interface Settings {
   subtitleFontSize?: number
   /** Height of the subtitle band in the video, in % of its travel: 0 = bottom edge (default), 100 = top edge. */
   subtitlePosition?: number
+  /**
+   * The band sits under the picture instead of over it (default false): the video is scaled down to the room
+   * left above the band (see videoAreaHeight) and the band stays at the bottom edge (subtitlePosition ignored).
+   */
+  subtitleSqueeze?: boolean
   /** Delay in ms the subtitle band trades for calm reading (0 = shown at once, default); see subtitleSmoothingMs. */
   subtitleSmoothingMs?: number
   /** Fastest pace of the words in the subtitle band, in words/s (0 = no limit, default); see subtitleMaxWordsPerSecond. */
@@ -206,6 +211,14 @@ export const DEFAULT_SUBTITLE_FONT_SIZE = 48
 export const SUBTITLE_FONT_SIZE_MIN = 12
 export const SUBTITLE_FONT_SIZE_MAX = 96
 
+/** Font size actually used on the canvas: the saved one if valid, else the default. */
+export function subtitleFontSize(s: Pick<Settings, 'subtitleFontSize'>): number {
+  const v = s.subtitleFontSize
+  return typeof v === 'number' && Number.isFinite(v)
+    ? Math.min(SUBTITLE_FONT_SIZE_MAX, Math.max(SUBTITLE_FONT_SIZE_MIN, Math.round(v)))
+    : DEFAULT_SUBTITLE_FONT_SIZE
+}
+
 /** Position actually used for the band: the saved one if valid (0 bottom … 100 top), else the bottom. */
 export function subtitlePosition(s: Pick<Settings, 'subtitlePosition'>): number {
   const v = s.subtitlePosition
@@ -244,6 +257,25 @@ export const SUBTITLE_LINES_MAX = 3
 export function subtitleLines(s: Pick<Settings, 'subtitleLines'>): number {
   const v = s.subtitleLines
   return Number.isInteger(v) && v! >= SUBTITLE_LINES_MIN && v! <= SUBTITLE_LINES_MAX ? v! : DEFAULT_SUBTITLE_LINES
+}
+
+/** Height in px of the band on the 1920×1080 canvas: 1.2 × the font size per line (overlay.css). */
+export function bandHeight(s: Pick<Settings, 'subtitleFontSize' | 'subtitleLines'>): number {
+  return 1.2 * subtitleLines(s) * subtitleFontSize(s)
+}
+
+/**
+ * Height in px of the room the video sources fill, from the top of the 1920×1080 canvas: all of it, except
+ * when the band is shown under the picture (subtitleSqueeze), which takes its own height at the bottom.
+ */
+export function videoAreaHeight(s: Pick<Settings, 'subtitlesVisible' | 'subtitleSqueeze' | 'subtitleFontSize' | 'subtitleLines'>): number {
+  if (s.subtitleSqueeze !== true || s.subtitlesVisible === false) return 1080
+  return Math.max(1, Math.round(1080 - bandHeight(s)))
+}
+
+/** Band position sent to the overlay: the bottom edge when the band is under the picture. */
+export function effectiveSubtitlePosition(s: Pick<Settings, 'subtitlePosition' | 'subtitleSqueeze'>): number {
+  return s.subtitleSqueeze === true ? 0 : subtitlePosition(s)
 }
 
 /** Micro gain range in dB (OBS's gain filter accepts -30..+30). */

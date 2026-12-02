@@ -313,7 +313,7 @@ export function checkSettingsPatch(raw: unknown): Partial<Settings> {
     const v = raw.micGainDb
     if (typeof v !== 'number' || !Number.isFinite(v) || v < MIC_GAIN_MIN || v > MIC_GAIN_MAX) return bad()
   }
-  for (const k of ['blackIsAbsent', 'recordEnabled', 'properNounsEnabled', 'broadcastEnabled'] as const) if (k in raw && typeof raw[k] !== 'boolean') return bad()
+  for (const k of ['blackIsAbsent', 'recordEnabled', 'properNounsEnabled', 'broadcastEnabled', 'subtitleSqueeze'] as const) if (k in raw && typeof raw[k] !== 'boolean') return bad()
   return raw as Partial<Settings>
 }
 

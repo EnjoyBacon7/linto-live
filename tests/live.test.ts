@@ -58,6 +58,7 @@ function fakeController(log: string[]) {
     setAudioDevice: vi.fn(async () => {}),
     setAudioMonitor: vi.fn(async (_on: boolean) => {}),
     setMicGain: vi.fn(async (_db: number) => {}),
+    setVideoArea: vi.fn(async (_h: number) => {}),
     setOverlayUrl: vi.fn(async () => {}),
     audioLevel$: vi.fn(() => () => {}),
     screenshot: vi.fn(async () => 'data:image/jpg;base64,AAAA'),

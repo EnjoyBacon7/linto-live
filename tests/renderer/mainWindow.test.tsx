@@ -1260,6 +1260,20 @@ describe('Inspector: subtitles (LinTO Studio settings)', () => {
     expect(fn(api.setup.save)).toHaveBeenLastCalledWith({ subtitlePosition: 0 })
   })
 
+  it('« sous l’image » saves the squeeze and hides the position slider (the band stays at the bottom)', async () => {
+    setup()
+    await renderMain()
+    const squeeze = box('Sous-titre sous l’image')
+    expect(squeeze.checked).toBe(false)
+    await userEvent.click(squeeze)
+    expect(fn(api.setup.save)).toHaveBeenCalledWith({ subtitleSqueeze: true })
+    cleanup()
+    setup({}, setupData({ subtitleSqueeze: true }))
+    await renderMain()
+    expect(box('Sous-titre sous l’image').checked).toBe(true)
+    expect(screen.queryByRole('slider', { name: 'Position du sous-titre dans l’image' })).toBeNull()
+  })
+
   it('the smoothing slider saves the delay, shown in seconds, and double-click goes back to « Direct »', async () => {
     setup()
     await renderMain()

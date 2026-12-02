@@ -448,7 +448,12 @@ export function Inspector(p: InspectorProps) {
               <PopUp label="Nombre de lignes du sous-titre" className="inspector-control" value={String(subtitleLines(settings ?? {}))}
                 options={LINE_OPTIONS} disabled={!settings} onChange={(v) => onChange({ subtitleLines: Number(v) })} />
             </label>
-            <BandPosition value={subtitlePosition(settings ?? {})} disabled={!settings} onChange={(v) => onChange({ subtitlePosition: v })} />
+            {/* Under the picture: the video shrinks a little so the band never covers it (always at the bottom then). */}
+            <Check label="Sous-titre sous l’image" checked={settings?.subtitleSqueeze === true} disabled={!settings}
+              onChange={(v) => onChange({ subtitleSqueeze: v })} />
+            {settings?.subtitleSqueeze !== true && (
+              <BandPosition value={subtitlePosition(settings ?? {})} disabled={!settings} onChange={(v) => onChange({ subtitlePosition: v })} />
+            )}
             <Smoothing value={subtitleSmoothingMs(settings ?? {})} disabled={!settings} onChange={(v) => onChange({ subtitleSmoothingMs: v })} />
             <MaxWordsPerSecond value={subtitleMaxWordsPerSecond(settings ?? {})} disabled={!settings} onChange={(v) => onChange({ subtitleMaxWordsPerSecond: v })} />
           </>

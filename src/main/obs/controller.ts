@@ -122,13 +122,22 @@ function ignoreNoAudio(e: unknown): void {
   throw e
 }
 
-const TRANSFORM_1080P = {
-  positionX: 0,
-  positionY: 0,
-  boundsType: 'OBS_BOUNDS_SCALE_INNER',
-  boundsAlignment: 0,
-  boundsWidth: 1920,
-  boundsHeight: 1080
+export const CANVAS_WIDTH = 1920
+export const CANVAS_HEIGHT = 1080
+
+/**
+ * Transform of the video sources: scaled to fit (aspect kept, centred) in the canvas width and the top
+ * `height` px of the canvas (all of it by default; less when the subtitle band sits under the picture).
+ */
+export function videoTransform(height: number = CANVAS_HEIGHT): Record<string, unknown> {
+  return {
+    positionX: 0,
+    positionY: 0,
+    boundsType: 'OBS_BOUNDS_SCALE_INNER',
+    boundsAlignment: 0,
+    boundsWidth: CANVAS_WIDTH,
+    boundsHeight: Math.min(CANVAS_HEIGHT, Math.max(1, Math.round(height)))
+  }
 }
 
 /** OBS's FFmpeg output in Advanced mode (its « Custom Output (FFmpeg) » recording type, see seed.ts). */
@@ -156,6 +165,8 @@ export class ObsController {
   private itemIds = new Map<string, number>()
   /** Last visibility asked for the backup: kept when the backup input has to be recreated. */
   private backupVisible = false
+  /** Height of the canvas the video sources fill, from the top (see setVideoArea). */
+  private videoHeight = CANVAS_HEIGHT
   private lastServer: string | null = null
   private stateListeners = new Set<(s: StreamState) => void>()
 
@@ -387,9 +398,27 @@ export class ObsController {
     await this.client.call('SetSceneItemTransform', {
       sceneName: SCENE,
       sceneItemId: await this.itemId(inputName),
-      sceneItemTransform: TRANSFORM_1080P
+      sceneItemTransform: videoTransform(this.videoHeight)
     })
     await this.restack()
+  }
+
+  /**
+   * Fits the video sources in the top `height` px of the canvas (1080 = all of it): the room left under them
+   * is the subtitle band's. Kept for the sources set afterwards; a source not created yet is skipped.
+   */
+  async setVideoArea(height: number): Promise<void> {
+    this.videoHeight = height
+    for (const inputName of [SRC_VIDEO, SRC_BACKUP]) {
+      let sceneItemId: number
+      try {
+        sceneItemId = await this.itemId(inputName)
+      } catch (e) {
+        if (codeOf(e) === RESOURCE_NOT_FOUND) continue
+        throw e
+      }
+      await this.client.call('SetSceneItemTransform', { sceneName: SCENE, sceneItemId, sceneItemTransform: videoTransform(height) })
+    }
   }
 
   /** Shows or hides the backup above the primary (the primary itself always stays visible). */

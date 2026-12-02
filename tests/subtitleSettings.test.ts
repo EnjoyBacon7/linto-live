@@ -8,7 +8,7 @@ import { checkWatermark, resolveWatermark, WATERMARK_META_KEY } from '../src/mai
 import { LintoApi } from '../src/main/linto/api'
 import { toSessionSummaries } from '../src/main/setupData'
 import { LiveController, subtitleFontSize, type LiveDeps } from '../src/main/live'
-import { ForbiddenError, subtitleLines, subtitlePosition, subtitleSmoothingMs, subtitleMaxWordsPerSecond, type Session, type Settings, type Watermark, type WatermarkConfig } from '../src/shared/types'
+import { effectiveSubtitlePosition, ForbiddenError, subtitleLines, subtitlePosition, videoAreaHeight, subtitleSmoothingMs, subtitleMaxWordsPerSecond, type Session, type Settings, type Watermark, type WatermarkConfig } from '../src/shared/types'
 
 const CFG: WatermarkConfig = { enabled: true, content: 'Par $linto', frequency: 30, duration: 5 }
 const WM: Watermark = { display: true, pinned: false, content: 'Hello $linto', frequency: 60, duration: 8 }
@@ -79,6 +79,21 @@ describe('subtitlePosition', () => {
   })
 })
 
+describe('videoAreaHeight', () => {
+  it('is the whole canvas unless the band is shown under the picture, which takes its own height', () => {
+    expect(videoAreaHeight({})).toBe(1080)
+    expect(videoAreaHeight({ subtitleSqueeze: false, subtitleFontSize: 96, subtitleLines: 3 })).toBe(1080)
+    expect(videoAreaHeight({ subtitleSqueeze: true, subtitlesVisible: false })).toBe(1080)
+    expect(videoAreaHeight({ subtitleSqueeze: true })).toBe(965) // 1080 - 1.2 × 2 × 48
+    expect(videoAreaHeight({ subtitleSqueeze: true, subtitleFontSize: 60, subtitleLines: 1 })).toBe(1008)
+  })
+
+  it('the band goes to the bottom edge when it is under the picture', () => {
+    expect(effectiveSubtitlePosition({ subtitlePosition: 70 })).toBe(70)
+    expect(effectiveSubtitlePosition({ subtitlePosition: 70, subtitleSqueeze: true })).toBe(0)
+  })
+})
+
 describe('subtitleLines', () => {
   it('defaults to 2 lines, keeps 1..3 only', () => {
     expect(subtitleLines({})).toBe(2)
@@ -115,7 +130,7 @@ function setup(meta?: Record<string, unknown>) {
   const ctl = {
     ensureScene: vi.fn(async () => {}), listVideoDevices: vi.fn(async () => []), listAudioDevices: vi.fn(async () => []),
     setSource: vi.fn(async () => {}), setBackupVisible: vi.fn(async () => {}), probePrimary: vi.fn(async () => ''),
-    setAudioDevice: vi.fn(async () => {}), setAudioMonitor: vi.fn(async () => {}), setMicGain: vi.fn(async () => {}), setOverlayUrl: vi.fn(async () => {}),
+    setAudioDevice: vi.fn(async () => {}), setAudioMonitor: vi.fn(async () => {}), setMicGain: vi.fn(async () => {}), setVideoArea: vi.fn(async () => {}), setOverlayUrl: vi.fn(async () => {}),
     audioLevel$: vi.fn(() => () => {}), screenshot: vi.fn(async () => ''), startStream: vi.fn(async () => {}),
     stopStream: vi.fn(async () => true), streamState$: vi.fn(() => () => {}), openOutputWindow: vi.fn(async () => {}),
     showLive: vi.fn(async () => {}), showPause: vi.fn(async () => {}), resetProjectorState: vi.fn(), disconnect: vi.fn(async () => {}), ping: vi.fn(async () => {}),
@@ -139,7 +154,7 @@ function setup(meta?: Record<string, unknown>) {
   } satisfies LiveDeps
   const live = new LiveController(deps)
   const styles = () => overlay.push.mock.calls.map((c) => c[0]).filter((m) => m.type === 'style')
-  return { live, overlay, settings, styles, captions: deps.captions, api: deps.api }
+  return { live, overlay, settings, styles, ctl, captions: deps.captions, api: deps.api }
 }
 
 describe('LiveController subtitle style', () => {
@@ -178,6 +193,27 @@ describe('LiveController subtitle style', () => {
     const n = t.styles().length
     await t.live.saveSettings({ primarySource: { kind: 'device', id: 'v2' } })
     expect(t.styles().length).toBe(n)
+  })
+
+  it('the band under the picture shrinks the video and pins the band to the bottom', async () => {
+    const t = setup()
+    await t.live.boot()
+    expect(t.ctl.setVideoArea).toHaveBeenLastCalledWith(1080) // applied at attach
+    await t.live.saveSettings({ subtitlePosition: 70 })
+    t.ctl.setVideoArea.mockClear()
+    await t.live.saveSettings({ subtitleSqueeze: true })
+    expect(t.styles().at(-1)).toMatchObject({ position: 0 })
+    expect(t.ctl.setVideoArea).toHaveBeenLastCalledWith(965)
+    await t.live.saveSettings({ subtitleLines: 1 })
+    expect(t.ctl.setVideoArea).toHaveBeenLastCalledWith(1022)
+    await t.live.saveSettings({ subtitlesVisible: false })
+    expect(t.ctl.setVideoArea).toHaveBeenLastCalledWith(1080)
+    t.ctl.setVideoArea.mockClear()
+    await t.live.saveSettings({ subtitleFontSize: 30 }) // band hidden: the video keeps the whole canvas
+    expect(t.ctl.setVideoArea).not.toHaveBeenCalled()
+    await t.live.saveSettings({ subtitlesVisible: true, subtitleSqueeze: false })
+    expect(t.ctl.setVideoArea).not.toHaveBeenCalled()
+    expect(t.styles().at(-1)).toMatchObject({ position: 70 })
   })
 
   it('a watermark saved or re-read for the session on air reaches the overlay, others do not', async () => {
